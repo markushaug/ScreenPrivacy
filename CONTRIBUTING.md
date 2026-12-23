@@ -36,3 +36,15 @@ To test Chrome extension changes:
 ScreenPrivacy is licensed under **GPL-3.0**.
 
 By submitting a pull request or contribution to this repository, you agree that your contribution is licensed under GPL-3.0 **and** you grant the project copyright holder (Markus Haug) a perpetual, worldwide, non-exclusive, royalty-free license to also distribute your contribution in official ScreenPrivacy releases under alternative terms (such as official Mac App Store or notarized builds). You retain full copyright to your own code.
+
+## Maintainer Releases (GitHub Actions)
+
+Pushing a version tag (`git tag v1.2.0 && git push origin v1.2.0`) runs `.github/workflows/release.yml` to sign with Hardened Runtime, notarize & staple the DMG with Apple, package the Chrome extension ZIP, publish the GitHub Release, and update `Casks/screenprivacy.rb` on `main`.
+
+Required repository secrets (**Settings → Secrets and variables → Actions**):
+- `DEVELOPER_ID_CERTIFICATE_BASE64` (`base64 -i cert.p12 | pbcopy`)
+- `DEVELOPER_ID_CERTIFICATE_PASSWORD`
+- `APPLE_ID`
+- `APPLE_TEAM_ID`
+- `APPLE_APP_SPECIFIC_PASSWORD`
+

@@ -5,16 +5,13 @@
 <h1 align="center">ScreenPrivacy</h1>
 
 <p align="center">
-  <strong>Real-time, 100% on-device screen &amp; browser redaction for macOS.</strong><br>
-  Protect against shoulder surfing in public (cafés, flights, trains, offices) and stay safe on video calls, demos, and screen recordings — automatically blurring sensitive info, browser tabs, URL bars, and custom areas.
+  <strong>Keep your screen private in public and on video calls — automatically.</strong><br>
+  Blur sensitive names, emails, bank balances, passwords, browser tabs, and URL bars in real time on macOS and Chrome. Free, open source, and 100% on your Mac.
 </p>
 
 <p align="center">
   <a href="https://github.com/markushaug/ScreenPrivacy/releases/latest">
-    <img src="https://img.shields.io/github/v/release/markushaug/ScreenPrivacy?label=Download%20DMG&style=flat-square" alt="Latest Release">
-  </a>
-  <a href="https://github.com/markushaug/ScreenPrivacy/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/markushaug/ScreenPrivacy/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status">
+    <img src="https://img.shields.io/github/v/release/markushaug/ScreenPrivacy?label=Download%20for%20Mac&style=flat-square" alt="Download for Mac">
   </a>
   <img src="https://img.shields.io/badge/macOS-14.0%2B-black?style=flat-square&logo=apple" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Privacy-100%25%20On--Device-22c55e?style=flat-square" alt="100% On-Device">
@@ -24,141 +21,106 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.png" alt="ScreenPrivacy blurring sensitive data in Chrome with hidden tab names, masked URL bar, and live synced companion extension" width="900">
+  <img src="docs/hero.png" alt="ScreenPrivacy hiding sensitive info, browser tabs, and URL bar on macOS and Chrome" width="900">
 </p>
 
 ---
 
 ## Why ScreenPrivacy?
 
-Whether you’re **working in public** (cafés, flights, trains, coworking spaces — guarding against shoulder surfing) or **sharing your screen** on video calls, client demos, livestreams, and recordings, sensitive details like client names, bank balances, emails, API keys, and browser tabs are constantly exposed.
+Working from a **café, train, flight, or open office** shouldn’t mean strangers reading your emails, revenue numbers, or client names over your shoulder. And hopping on a **video call, client demo, or screen recording** shouldn’t mean frantically closing 20 tabs first.
 
-**ScreenPrivacy** blurs sensitive information across your entire Mac **and** your browser automatically at 120Hz — while **Hover-to-Peek** lets you quietly reveal any blurred item for yourself just by resting your cursor on it. Built natively in Swift 6 with zero third-party dependencies and zero telemetry.
+**ScreenPrivacy** automatically blurs what’s private across your Mac and browser — while letting **you** peek at anything just by resting your mouse over it.
 
-- **120Hz Native macOS Engine** — Accessibility + `ScreenCaptureKit` + Apple Vision OCR with window-anchored tracking, hardware `NSVisualEffectView` blur / Metal pixelate, and exact foreground occlusion (blurs never bleed over overlapping windows).
-- **Zero-Lag Chrome Companion Extension** — Redacts webpage text, inputs, images, and drawn blur boxes directly in the DOM so pages scroll smoothly with zero overlay lag (works in Chrome, Brave, Arc, Edge, Vivaldi, and Opera).
-- **Native Browser Tab & URL Privacy** — Independently hide all open browser tab names (`••••`) and site icons (neutral dot) natively inside the Chrome extension, plus an Accessibility-locked mask for the full browser URL bar across Chrome, Brave, Arc, Edge, Safari, and Firefox.
-- **Per-Profile App Scope (`All Apps` / `Browsers Only` / `Only Selected`)** — Exclude apps like Notes or Spotify, restrict protection to selected apps, or flip on **Browsers Only** (directly from either macOS or the Chrome extension popup) to skip all native apps completely.
-- **Smart Auto-Detection + Custom Rules** — Built-in detectors for emails, API keys/secrets, phone numbers, Luhn-validated credit cards, IBANs, currency amounts, IP addresses, faces, QR codes, custom words, and custom regular expressions with a live tester.
-- **Hover-to-Peek & Drag-to-Blur** — Hold your cursor over any blur to peek briefly, or press `⌘⇧B` to pin a blur box over any chart, photo, or widget.
+- **Works in public & on calls** — Guard against shoulder surfing everywhere you work, or share your screen on Zoom, Meet, Teams, Slack, and Loom with peace of mind.
+- **Hide what matters, automatically** — Blur your own custom words (names, clients, projects) plus emails, phone numbers, bank details, prices, passwords, faces, and QR codes.
+- **Hide browser tabs & URL bar** — Turn all open tab names into `••••`, replace site icons with a neutral dot, and blur the address bar so nobody can tell what sites you have open.
+- **Hover to peek** — Rest your pointer on any blur for half a second to read it yourself; move away and it hides again instantly.
+- **Choose which apps to protect** — Protect every app on your Mac, skip apps like Notes or Spotify, or switch to **Browsers Only** in one click.
+- **Saved profiles & quick blur boxes** — Switch between presets (`Default`, `Presentation`, `Browser Only`) anytime, or press `⌘⇧B` to draw a blur box over any chart, photo, or section.
 
 <p align="center">
-  <img src="docs/control-panel.png" alt="ScreenPrivacy macOS Control Panel showing Apps include/exclude scope and Browser tab & URL privacy settings" width="900">
+  <img src="docs/control-panel.png" alt="ScreenPrivacy macOS Control Panel showing app scope and browser privacy controls" width="900">
 </p>
 
 ---
 
 ## Install
 
-### Option 1: Download Signed & Notarized DMG (Recommended)
+### 1. Download for macOS (Recommended)
 
-1. Download the latest **`ScreenPrivacy-vX.Y.Z.dmg`** from [**GitHub Releases**](https://github.com/markushaug/ScreenPrivacy/releases/latest).
-2. Open the DMG and drag **ScreenPrivacy** into **Applications**.
-3. Launch ScreenPrivacy and allow **Accessibility** (and **Screen Recording** for OCR/images) when prompted.
+1. Download **`ScreenPrivacy.dmg`** from [**Releases**](https://github.com/markushaug/ScreenPrivacy/releases/latest).
+2. Open the file and drag **ScreenPrivacy** into **Applications**.
+3. Open **ScreenPrivacy** and allow the macOS permissions when prompted so it can blur text and images across your apps.
 
-> Official release DMGs are signed with an Apple Developer ID (Hardened Runtime) and notarized by Apple — zero Gatekeeper warnings.
+> Signed and notarized with Apple, with automatic update checks built in.
 
-### Option 2: Homebrew
+**Or install with Homebrew:**
 
 ```bash
 brew tap markushaug/screenprivacy https://github.com/markushaug/ScreenPrivacy
 brew install --cask markushaug/screenprivacy/screenprivacy
 ```
 
-### Option 3: Chrome / Brave / Arc / Edge Extension
+### 2. Add the Browser Extension *(Chrome, Brave, Arc, Edge)*
 
-The Manifest V3 extension syncs two-way with ScreenPrivacy.app over localhost (`127.0.0.1:49381`), and also works standalone for webpage redaction and native tab name/icon hiding.
+For silky-smooth scrolling inside web pages and native browser tab hiding:
 
-1. In ScreenPrivacy.app, open the **Browser** tab and click **Install Extension…** — or grab **`ScreenPrivacy-Chrome-Extension-vX.Y.Z.zip`** from Releases.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Drag the **`BrowserExtension`** folder directly onto `chrome://extensions` (or click **Load unpacked**).
+1. Open **ScreenPrivacy** → **Browser** tab → click **Install Extension…**
+2. Open `chrome://extensions`, turn on **Developer mode**, and drag the **`BrowserExtension`** folder onto the page.
+
+It connects automatically to the Mac app — and also works on its own.
 
 <p align="center">
-  <img src="docs/extension-popup.png" alt="ScreenPrivacy Chrome Extension popup in Light Mode and Dark Mode" width="680">
+  <img src="docs/extension-popup.png" alt="ScreenPrivacy browser extension popup in light and dark mode" width="680">
 </p>
-
-### Option 4: Build from Source
-
-Zero external packages — pure Swift 6 + Apple system frameworks (`AppKit`, `SwiftUI`, `ScreenCaptureKit`, `Vision`, `CoreImage`, `Network`).
-
-```bash
-git clone https://github.com/markushaug/ScreenPrivacy.git
-cd screenprivacy
-make run
-```
-
----
-
-## 100% On-Device & Auditable Privacy
-
-ScreenPrivacy requests two high-trust macOS permissions, so the entire codebase is open source and designed to be audited in minutes:
-
-| Permission | Why it’s requested | Required? |
-|---|---|---|
-| **Accessibility** | Reads visible native UI text positions and locks onto browser URL address bars with zero OCR overhead. | Recommended |
-| **Screen Recording** | Captures display frames locally via `ScreenCaptureKit` for on-device Apple Vision OCR (images, terminals, PDFs), faces, and QR codes. | Optional (for OCR/images) |
-
-- **Zero telemetry or cloud processing.** No analytics, no crash reporters, no license servers, no cloud OCR.
-- **Optional GitHub Releases auto-updater.** Checks `api.github.com/repos/markushaug/ScreenPrivacy/releases/latest` at most once per day (can be turned off in **Settings → Updates** for strictly zero outbound requests), and verifies SHA-256 checksums + Apple code signatures before installing (`Sources/ScreenPrivacy/Updates/UpdateChecker.swift`).
-- **Zero third-party dependencies.** Inspect [`Package.swift`](Package.swift) — only Apple system frameworks.
-- **Loopback-only extension bridge.** Inspect [`Sources/ScreenPrivacy/Bridge/LocalBridgeServer.swift`](Sources/ScreenPrivacy/Bridge/LocalBridgeServer.swift) — binds strictly to `127.0.0.1:49381`.
-
-See [`SECURITY.md`](SECURITY.md) and [`BrowserExtension/PRIVACY.md`](BrowserExtension/PRIVACY.md) for the full threat model and privacy disclosure.
 
 ---
 
 ## Keyboard Shortcuts
 
-| Scope | Shortcut | Action |
+| Where | Shortcut | What it does |
 |---|---|---|
-| **macOS (Global)** | `⌘ ⇧ P` | Pause or resume protection |
-| **macOS (Global)** | `⌘ ⇧ B` | Draw a window-locked blur box anywhere on screen |
-| **macOS (Global)** | `⌘ ⇧ X` | Clear all drawn screen blur boxes |
-| **Chrome Extension** | `⌥ ⇧ P` | Pause or resume protection |
-| **Chrome Extension** | `⌥ ⇧ T` | Hide or show all browser tab names |
-| **Chrome Extension** | `⌥ ⇧ B` | Draw a page-scrolling blur box on the current webpage |
-| **Chrome Extension** | `⌥ ⇧ C` | Click any image, chart, or element on the page to blur it |
+| **Anywhere on Mac** | `⌘ ⇧ P` | Pause or resume ScreenPrivacy |
+| **Anywhere on Mac** | `⌘ ⇧ B` | Draw a blur box anywhere on screen |
+| **Anywhere on Mac** | `⌘ ⇧ X` | Clear drawn screen blur boxes |
+| **In Browser** | `⌥ ⇧ P` | Pause or resume protection |
+| **In Browser** | `⌥ ⇧ T` | Hide or show all browser tab names |
+| **In Browser** | `⌥ ⇧ B` | Draw a blur box that scrolls with the page |
+| **In Browser** | `⌥ ⇧ C` | Click any image, chart, or element to blur it |
 
 ---
 
-## Automated Releases (GitHub Actions + Apple Notarization)
+## Privacy First
 
-Pushing a version tag (`git tag v1.2.0 && git push origin v1.2.0`) automatically runs [`.github/workflows/release.yml`](.github/workflows/release.yml) on `macos-15` to:
-1. Run `swift build`, `--self-test`, and Chrome extension unit tests (`scripts/test_extension.mjs`).
-2. Sign `ScreenPrivacy.app` with Hardened Runtime (`Developer ID Application`) and package `ScreenPrivacy-vX.Y.Z.dmg` + `ScreenPrivacy-Chrome-Extension-vX.Y.Z.zip`.
-3. Notarize & staple the DMG with Apple (`xcrun notarytool` + `xcrun stapler` + `spctl`).
-4. Publish the GitHub Release with SHA-256 checksums and auto-update `Casks/screenprivacy.rb` on `main`.
+Everything happens **100% locally on your Mac**. ScreenPrivacy never sends your screen, text, URLs, or usage data to any cloud or analytics server.
 
-### Required GitHub Repository Secrets
-
-Add these 5 secrets under **Settings → Secrets and variables → Actions**:
-
-| Secret | Description |
-|---|---|
-| `DEVELOPER_ID_CERTIFICATE_BASE64` | Export your `Developer ID Application` cert + private key as `.p12` from Keychain Access, then run `base64 -i cert.p12 \| pbcopy`. |
-| `DEVELOPER_ID_CERTIFICATE_PASSWORD` | Password used when exporting the `.p12` file. |
-| `APPLE_ID` | Your Apple Developer account email. |
-| `APPLE_TEAM_ID` | Your 10-character Apple Developer Team ID. |
-| `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password generated at [appleid.apple.com](https://appleid.apple.com). |
-
-You can also run everything locally with `make release` (or `make dmg` for a local non-notarized test DMG).
+- **Optional update check only:** Checks GitHub Releases once a day for new versions (and verifies SHA-256 checksums + Apple code signatures before installing). You can turn this off anytime in **Settings → Updates** for strictly zero internet access.
+- **Open source & auditable:** Anyone can inspect the full source code. See [`SECURITY.md`](SECURITY.md) for the complete privacy breakdown.
 
 ---
 
-## Project Layout
+## Under the Hood *(For Developers)*
 
-```text
-Sources/ScreenPrivacy/
-├── Bridge/        # Loopback-only 127.0.0.1:49381 HTTP bridge to the browser extension
-├── Capture/       # AccessibilityScanner (incl. browser URL bar), ScreenStreamEngine, OCRScanner, LiveTracker
-├── Detection/     # RuleDetector, UserTermDetector, CustomRegexDetector, NERDetector, DetectionPipeline
-├── Overlay/       # Click-through 120Hz NSVisualEffectView / Metal pixelate overlay windows
-├── Permissions/   # Accessibility & Screen Recording permission helpers
-├── Settings/      # PrivacyProfile store, AppFilterMode & 5-tab SwiftUI Control Panel
-└── Updates/       # Optional GitHub Releases updater (SHA-256 + codesign verified)
-BrowserExtension/  # Manifest V3 companion extension (DOM redaction + native tab name/icon hiding)
-Casks/             # Homebrew Cask formula (screenprivacy.rb)
-scripts/           # bundle.sh, package_extension.sh, release.sh, test_extension.mjs
+If you’re curious how ScreenPrivacy stays fast and private:
+
+- **Native Swift 6, zero third-party dependencies** — Uses only Apple frameworks (`AppKit`, `SwiftUI`, `ScreenCaptureKit`, `Vision`, `CoreImage`, `Network`, `CryptoKit`). Inspect [`Package.swift`](Package.swift).
+- **120Hz window-anchored overlays** — Combines macOS Accessibility (`AXUIElement`) with dirty-tile `ScreenCaptureKit` + Apple Vision OCR, hardware `NSVisualEffectView` blur / Metal pixelation, and exact 2D foreground window occlusion so blurs never bleed over overlapping windows.
+- **Zero-lag browser companion** — Manifest V3 extension redacts text/inputs directly in the DOM, masks `document.title` and favicons natively, and syncs two-way over a loopback-only local bridge (`127.0.0.1:49381` in [`LocalBridgeServer.swift`](Sources/ScreenPrivacy/Bridge/LocalBridgeServer.swift)).
+- **Custom regex rules** — Built-in live pattern tester synced across macOS and Chrome.
+
+### Build from Source
+
+```bash
+git clone https://github.com/markushaug/ScreenPrivacy.git
+cd ScreenPrivacy
+make run
+```
+
+Run the test suite (Swift self-tests + browser extension tests):
+
+```bash
+make test
 ```
 
 ---
@@ -167,8 +129,4 @@ scripts/           # bundle.sh, package_extension.sh, release.sh, test_extension
 
 Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-ScreenPrivacy is open-source software licensed under the **GNU General Public License v3.0** ([`LICENSE`](LICENSE)).
-
-- You are free to use, audit, modify, and redistribute ScreenPrivacy under the terms of GPL-3.0.
-- Derivative works must remain open source under GPL-3.0 — repackaging ScreenPrivacy as a closed-source or proprietary product is not permitted.
-- For commercial or alternative licensing inquiries, contact **Markus Haug** via [haugmarkus.com](https://haugmarkus.com).
+ScreenPrivacy is licensed under the **GNU General Public License v3.0** ([`LICENSE`](LICENSE)). Derivative works must stay open source under GPL-3.0; closed-source or proprietary redistribution is not permitted. For commercial licensing inquiries, reach out via [haugmarkus.com](https://haugmarkus.com).
