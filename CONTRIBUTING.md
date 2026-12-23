@@ -44,7 +44,6 @@ Pushing a version tag (`git tag v1.2.0 && git push origin v1.2.0`) runs `.github
 Required repository secrets (**Settings → Secrets and variables → Actions**):
 - `DEVELOPER_ID_CERTIFICATE_BASE64` (`base64 -i cert.p12 | pbcopy`)
 - `DEVELOPER_ID_CERTIFICATE_PASSWORD`
-- `APPLE_ID`
-- `APPLE_TEAM_ID`
-- `APPLE_APP_SPECIFIC_PASSWORD`
+- **Option A — App Store Connect API Key (recommended):** `APPLE_API_KEY_BASE64`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`
+- **Option B — Apple ID:** `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
 
