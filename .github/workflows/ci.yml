@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Swift version
+        run: swift --version
+
+      - name: Build macOS app (debug)
+        run: swift build
+
+      - name: Run self-test suite
+        run: .build/debug/ScreenPrivacy --self-test
+
+      - name: Validate & test Chrome extension
+        run: |
+          node --check BrowserExtension/content.js
+          node --check BrowserExtension/service-worker.js
+          node --check BrowserExtension/popup.js
+          node scripts/test_extension.mjs
+
+      - name: Build release bundle & Chrome extension package
+        run: |
+          CODESIGN_IDENTITY="-" ./scripts/bundle.sh release
+          chmod +x ./scripts/package_extension.sh
+          ./scripts/package_extension.sh

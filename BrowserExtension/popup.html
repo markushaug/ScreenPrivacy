@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ScreenPrivacy</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <img src="icons/icon-48.png" alt="" class="logo">
+      <div>
+        <div class="title">ScreenPrivacy</div>
+        <div class="status">
+          <span id="syncDot" class="dot"></span>
+          <span id="syncLabel">Checking Mac App…</span>
+        </div>
+      </div>
+    </div>
+    <label class="switch" title="Enable or pause ScreenPrivacy">
+      <input type="checkbox" id="activeToggle" checked>
+      <span class="slider"></span>
+    </label>
+  </header>
+
+  <main class="main">
+    <section class="section">
+      <div class="section-label">Profiles</div>
+      <div id="profilesList" class="chips"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-label">Tabs &amp; URL Bar</div>
+      <div class="toggle-group">
+        <label class="toggle-row" title="Mask all browser tab titles natively (Alt+Shift+T)">
+          <span class="toggle-text">Hide tab names</span>
+          <span class="switch switch-sm">
+            <input type="checkbox" id="hideTabNamesToggle">
+            <span class="slider"></span>
+          </span>
+        </label>
+        <label class="toggle-row" title="Replace all browser tab icons with a neutral dot">
+          <span class="toggle-text">Hide tab icons</span>
+          <span class="switch switch-sm">
+            <input type="checkbox" id="hideTabIconsToggle">
+            <span class="slider"></span>
+          </span>
+        </label>
+        <label class="toggle-row" id="hideAddressBarRow" title="Mask the full browser URL bar using ScreenPrivacy for macOS">
+          <span class="toggle-label-wrap">
+            <span class="toggle-text">Hide URL bar</span>
+            <span class="badge-muted" id="addressBarHint" hidden>Mac app</span>
+          </span>
+          <span class="switch switch-sm">
+            <input type="checkbox" id="hideAddressBarToggle">
+            <span class="slider"></span>
+          </span>
+        </label>
+        <label class="toggle-row" id="browsersOnlyRow" title="Only protect browsers and skip all other macOS apps">
+          <span class="toggle-label-wrap">
+            <span class="toggle-text">Browsers only</span>
+            <span class="badge-muted" id="browsersOnlyHint" hidden>Mac app</span>
+          </span>
+          <span class="switch switch-sm">
+            <input type="checkbox" id="browsersOnlyToggle">
+            <span class="slider"></span>
+          </span>
+        </label>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-label">Words to Hide</div>
+      <form id="termForm" class="input-row">
+        <input type="text" id="termInput" placeholder="Add name, email, or word…" autocomplete="off">
+        <button type="submit" class="btn-small">Add</button>
+      </form>
+      <div id="termsList" class="chips"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-label">Images, Charts &amp; Page Areas</div>
+      <div class="action-grid">
+        <button type="button" id="drawBtn" class="btn-primary">Draw Blur Box</button>
+        <button type="button" id="pickBtn" class="btn-primary">Click Element</button>
+      </div>
+      <button type="button" id="clearManualBtn" class="btn-ghost" hidden>Clear Page Blurs</button>
+    </section>
+
+    <section class="section">
+      <div class="section-label">Style</div>
+      <div class="segmented" id="stylePicker">
+        <button type="button" data-style="blur">Blur</button>
+        <button type="button" data-style="pixelate">Pixelate</button>
+        <button type="button" data-style="bar">Black bar</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "ScreenPrivacy",
+  "description": "Zero-lag in-browser redaction and native tab hiding synced live with ScreenPrivacy for macOS.",
+  "version": "1.2.0",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "ScreenPrivacy",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:49381/*",
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "commands": {
+    "toggle-protection": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
+      "description": "Pause or resume ScreenPrivacy"
+    },
+    "draw-area": {
+      "suggested_key": {
+        "default": "Alt+Shift+B"
+      },
+      "description": "Draw a page-scrolling blur box over any image or chart"
+    },
+    "pick-element": {
+      "suggested_key": {
+        "default": "Alt+Shift+C"
+      },
+      "description": "Click any image, chart, or element on the page to blur it"
+    },
+    "toggle-tab-privacy": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
+      "description": "Hide or show browser tab names"
+    }
+  }
+}

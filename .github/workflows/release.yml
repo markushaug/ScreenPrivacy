@@ -1,0 +1,217 @@
+name: Release (Signed & Notarized DMG)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.2.0; defaults to v<CFBundleShortVersionString>)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version & tag
+        id: meta
+        run: |
+          PLIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            TAG_NAME="${{ inputs.tag }}"
+          else
+            TAG_NAME="v${PLIST_VERSION}"
+          fi
+          VERSION="${TAG_NAME#v}"
+          echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "==> Releasing ${TAG_NAME} (Info.plist version: ${PLIST_VERSION})"
+          if [ "$VERSION" != "$PLIST_VERSION" ]; then
+            echo "::warning::Tag version (${VERSION}) differs from Resources/Info.plist (${PLIST_VERSION}); using ${PLIST_VERSION} for filenames."
+          fi
+          echo "artifact_version=${PLIST_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Run build & self-tests
+        run: |
+          swift build
+          .build/debug/ScreenPrivacy --self-test
+          node --check BrowserExtension/content.js
+          node --check BrowserExtension/service-worker.js
+          node --check BrowserExtension/popup.js
+          node scripts/test_extension.mjs
+
+      - name: Import Apple Developer ID certificate
+        id: cert
+        env:
+          CERT_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
+          CERT_PASS: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$CERT_BASE64" ] || [ -z "$CERT_PASS" ]; then
+            echo "::error::Missing DEVELOPER_ID_CERTIFICATE_BASE64 or DEVELOPER_ID_CERTIFICATE_PASSWORD secret."
+            exit 1
+          fi
+
+          KEYCHAIN_PATH="$RUNNER_TEMP/sp-release.keychain-db"
+          CERT_PATH="$RUNNER_TEMP/developer-id.p12"
+          KEYCHAIN_PASS="$(openssl rand -hex 24)"
+
+          echo "$CERT_BASE64" | base64 --decode > "$CERT_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" \
+            -P "$CERT_PASS" \
+            -A -t cert -f pkcs12 \
+            -k "$KEYCHAIN_PATH"
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          security default-keychain -s "$KEYCHAIN_PATH"
+
+          SIGN_IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
+            | grep -m1 'Developer ID Application:' \
+            | sed -E 's/.*"([^"]+)".*/\1/' || true)"
+          if [ -z "$SIGN_IDENTITY" ]; then
+            echo "::error::No 'Developer ID Application' identity found in imported .p12 certificate."
+            exit 1
+          fi
+          echo "identity=${SIGN_IDENTITY}" >> "$GITHUB_OUTPUT"
+          echo "keychain=${KEYCHAIN_PATH}" >> "$GITHUB_OUTPUT"
+          echo "==> Loaded signing identity: ${SIGN_IDENTITY}"
+
+      - name: Build signed release app, DMG & Chrome extension
+        id: build
+        env:
+          SIGN_IDENTITY: ${{ steps.cert.outputs.identity }}
+          VERSION: ${{ steps.meta.outputs.artifact_version }}
+        run: |
+          chmod +x scripts/bundle.sh scripts/package_extension.sh
+          HARDENED_RUNTIME=1 CODESIGN_IDENTITY="$SIGN_IDENTITY" ./scripts/bundle.sh release
+          codesign --verify --deep --strict --verbose=2 build/ScreenPrivacy.app
+
+          ./scripts/package_extension.sh
+
+          DMG_PATH="build/ScreenPrivacy-v${VERSION}.dmg"
+          DMG_STAGE="$(mktemp -d)"
+          trap 'rm -rf "$DMG_STAGE"' EXIT
+          ditto build/ScreenPrivacy.app "$DMG_STAGE/ScreenPrivacy.app"
+          ln -s /Applications "$DMG_STAGE/Applications"
+
+          hdiutil create \
+            -volname "ScreenPrivacy" \
+            -srcfolder "$DMG_STAGE" \
+            -ov \
+            -format UDZO \
+            -imagekey zlib-level=9 \
+            "$DMG_PATH"
+
+          codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG_PATH"
+          echo "dmg_path=${DMG_PATH}" >> "$GITHUB_OUTPUT"
+
+          EXT_ZIP="$(ls -1 build/ScreenPrivacy-Chrome-Extension-v*.zip | head -n1)"
+          echo "ext_zip=${EXT_ZIP}" >> "$GITHUB_OUTPUT"
+
+      - name: Notarize & staple DMG with Apple
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          DMG_PATH: ${{ steps.build.outputs.dmg_path }}
+        run: |
+          if [ -z "$APPLE_ID" ] || [ -z "$APPLE_TEAM_ID" ] || [ -z "$APPLE_APP_SPECIFIC_PASSWORD" ]; then
+            echo "::error::Missing APPLE_ID, APPLE_TEAM_ID, or APPLE_APP_SPECIFIC_PASSWORD secret."
+            exit 1
+          fi
+
+          xcrun notarytool submit "$DMG_PATH" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --wait
+
+          xcrun stapler staple "$DMG_PATH"
+          xcrun stapler validate "$DMG_PATH"
+          spctl -a -t open --context context:primary-signature -v "$DMG_PATH"
+
+      - name: Compute SHA-256 checksums
+        id: sha
+        env:
+          VERSION: ${{ steps.meta.outputs.artifact_version }}
+          DMG_PATH: ${{ steps.build.outputs.dmg_path }}
+          EXT_ZIP: ${{ steps.build.outputs.ext_zip }}
+        run: |
+          DMG_SHA="$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"
+          EXT_SHA="$(shasum -a 256 "$EXT_ZIP" | awk '{print $1}')"
+          CHECKSUMS_PATH="build/checksums-v${VERSION}.txt"
+          {
+            echo "${DMG_SHA}  $(basename "$DMG_PATH")"
+            echo "${EXT_SHA}  $(basename "$EXT_ZIP")"
+          } > "$CHECKSUMS_PATH"
+          echo "dmg_sha=${DMG_SHA}" >> "$GITHUB_OUTPUT"
+          echo "checksums_path=${CHECKSUMS_PATH}" >> "$GITHUB_OUTPUT"
+          cat "$CHECKSUMS_PATH"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.artifact_version }}
+          DMG_PATH: ${{ steps.build.outputs.dmg_path }}
+          EXT_ZIP: ${{ steps.build.outputs.ext_zip }}
+          CHECKSUMS_PATH: ${{ steps.sha.outputs.checksums_path }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$DMG_PATH" "$EXT_ZIP" "$CHECKSUMS_PATH" --clobber
+          else
+            gh release create "$TAG_NAME" \
+              "$DMG_PATH" "$EXT_ZIP" "$CHECKSUMS_PATH" \
+              --title "ScreenPrivacy ${TAG_NAME}" \
+              --generate-notes
+          fi
+
+      - name: Update Homebrew Cask formula on main
+        env:
+          VERSION: ${{ steps.meta.outputs.artifact_version }}
+          DMG_SHA: ${{ steps.sha.outputs.dmg_sha }}
+        run: |
+          git fetch origin main
+          git checkout main
+          /usr/bin/python3 - Casks/screenprivacy.rb "$VERSION" "$DMG_SHA" <<'PY'
+          import re, sys
+          path, version, sha = sys.argv[1], sys.argv[2], sys.argv[3]
+          text = open(path, "r", encoding="utf-8").read()
+          text = re.sub(r'version\s+"[^"]+"', f'version "{version}"', text, count=1)
+          text = re.sub(r'sha256\s+(?::no_check|"[^"]+")', f'sha256 "{sha}"', text, count=1)
+          open(path, "w", encoding="utf-8").write(text)
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/screenprivacy.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Homebrew Cask for v${VERSION} [skip ci]"
+            git push origin main
+          fi
+
+      - name: Clean up temporary keychain
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          if [ -n "${{ steps.cert.outputs.keychain }}" ] && [ -f "${{ steps.cert.outputs.keychain }}" ]; then
+            security delete-keychain "${{ steps.cert.outputs.keychain }}" || true
+          fi
