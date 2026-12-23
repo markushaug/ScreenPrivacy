@@ -1,7 +1,7 @@
 # Chrome Web Store Privacy Disclosure — ScreenPrivacy
 
 ## Single Purpose
-ScreenPrivacy automatically blurs or redacts user-configured sensitive words, custom regular expressions, personal identifiers (emails, phone numbers, keys, payment details), and browser tab names & icons on web pages during screen sharing, presentations, and everyday browsing.
+ScreenPrivacy automatically blurs or redacts user-configured sensitive words, custom regular expressions, personal identifiers (emails, phone numbers, keys, payment details), and browser tab names & icons on web pages — protecting against shoulder surfing in public as well as during video calls, demos, and screen recordings.
 
 ## Data Usage & Privacy
 - **100% Local Processing**: All text matching and DOM redaction happen locally inside the user's browser.

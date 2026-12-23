@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 import CoreGraphics
-import ScreenCaptureKit
+@preconcurrency import ScreenCaptureKit
 
 /// Checks and requests the two permissions ScreenPrivacy needs:
 /// - Screen Recording: powers persistent ScreenCaptureKit OCR, GPU blur/pixelate, and Clean Share View.

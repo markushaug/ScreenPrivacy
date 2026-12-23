@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Real-time, 100% on-device screen &amp; browser redaction for macOS.</strong><br>
-  Blur sensitive names, emails, secrets, browser tabs, URL bars, faces, and custom areas live during Zoom calls, demos, and recordings — zero cloud, zero telemetry, zero third-party dependencies.
+  Protect against shoulder surfing in public (cafés, flights, trains, offices) and stay safe on video calls, demos, and screen recordings — automatically blurring sensitive info, browser tabs, URL bars, and custom areas.
 </p>
 
 <p align="center">
@@ -31,9 +31,9 @@
 
 ## Why ScreenPrivacy?
 
-Screen sharing on Zoom, Google Meet, Slack, or recording a Loom demo usually means closing 20 tabs, hiding API keys, and hoping a private email or bank balance doesn’t flash across your screen.
+Whether you’re **working in public** (cafés, flights, trains, coworking spaces — guarding against shoulder surfing) or **sharing your screen** on video calls, client demos, livestreams, and recordings, sensitive details like client names, bank balances, emails, API keys, and browser tabs are constantly exposed.
 
-**ScreenPrivacy** protects your entire Mac **and** your browser automatically in real time — built natively in Swift 6 with zero external dependencies and zero outbound network calls.
+**ScreenPrivacy** blurs sensitive information across your entire Mac **and** your browser automatically at 120Hz — while **Hover-to-Peek** lets you quietly reveal any blurred item for yourself just by resting your cursor on it. Built natively in Swift 6 with zero third-party dependencies and zero telemetry.
 
 - **120Hz Native macOS Engine** — Accessibility + `ScreenCaptureKit` + Apple Vision OCR with window-anchored tracking, hardware `NSVisualEffectView` blur / Metal pixelate, and exact foreground occlusion (blurs never bleed over overlapping windows).
 - **Zero-Lag Chrome Companion Extension** — Redacts webpage text, inputs, images, and drawn blur boxes directly in the DOM so pages scroll smoothly with zero overlay lag (works in Chrome, Brave, Arc, Edge, Vivaldi, and Opera).

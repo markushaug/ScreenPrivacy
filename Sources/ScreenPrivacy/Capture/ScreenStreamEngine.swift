@@ -5,7 +5,7 @@ import CoreMedia
 import CoreVideo
 import Foundation
 import Metal
-import ScreenCaptureKit
+@preconcurrency import ScreenCaptureKit
 import os
 
 /// Exact 24x16 dirty-tile mask for a display frame so unchanged patches & textures on clean tiles
