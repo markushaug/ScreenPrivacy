@@ -68,8 +68,9 @@ For silky-smooth scrolling inside web pages and native browser tab hiding:
 
 1. Open **ScreenPrivacy** → **Browser** tab → click **Install Extension…**
 2. Open `chrome://extensions`, turn on **Developer mode**, and drag the **`BrowserExtension`** folder onto the page.
+3. Click **Copy Token** in ScreenPrivacy (**Browser** tab) and paste it into the extension popup to pair securely.
 
-It connects automatically to the Mac app — and also works on its own.
+The extension also works standalone without pairing if you only want browser redaction and tab hiding.
 
 <p align="center">
   <img src="docs/extension-popup.png" alt="ScreenPrivacy browser extension popup in light and dark mode" width="680">
@@ -95,8 +96,14 @@ It connects automatically to the Mac app — and also works on its own.
 
 Everything happens **100% locally on your Mac**. ScreenPrivacy never sends your screen, text, URLs, or usage data to any cloud or analytics server.
 
+- **Authenticated local sync:** The Chrome extension pairs with the Mac app using a 256-bit Pairing Token (`X-ScreenPrivacy-Token`) with zero CORS headers and strict extension-only origin checks — websites open in your browser cannot read your hidden words or control ScreenPrivacy.
 - **Optional update check only:** Checks GitHub Releases once a day for new versions (and verifies SHA-256 checksums + Apple code signatures before installing). You can turn this off anytime in **Settings → Updates** for strictly zero internet access.
-- **Open source & auditable:** Anyone can inspect the full source code. See [`SECURITY.md`](SECURITY.md) for the complete privacy breakdown.
+- **Open source & auditable:** Anyone can inspect the full source code. See [`SECURITY.md`](SECURITY.md) for the complete threat model and privacy breakdown.
+
+### Good to Know (Limitations)
+
+- **OCR isn’t instant or 100% infallible:** Inside standard web pages, the Chrome extension blurs text directly in the page with zero scroll lag. Across native macOS apps, images, and PDFs, ScreenPrivacy uses macOS Accessibility and on-device OCR—which can briefly lag during fast scrolling or occasionally miss tiny, stylized, or low-contrast text. Treat ScreenPrivacy as a strong everyday safety net rather than a compliance guarantee for highly classified secrets.
+- **Browser internal pages:** Chrome blocks extensions from running on `chrome://` pages and PDF viewers; the macOS app covers those automatically via Accessibility/OCR.
 
 ---
 
@@ -106,7 +113,7 @@ If you’re curious how ScreenPrivacy stays fast and private:
 
 - **Native Swift 6, zero third-party dependencies** — Uses only Apple frameworks (`AppKit`, `SwiftUI`, `ScreenCaptureKit`, `Vision`, `CoreImage`, `Network`, `CryptoKit`). Inspect [`Package.swift`](Package.swift).
 - **120Hz window-anchored overlays** — Combines macOS Accessibility (`AXUIElement`) with dirty-tile `ScreenCaptureKit` + Apple Vision OCR, hardware `NSVisualEffectView` blur / Metal pixelation, and exact 2D foreground window occlusion so blurs never bleed over overlapping windows.
-- **Zero-lag browser companion** — Manifest V3 extension redacts text/inputs directly in the DOM, masks `document.title` and favicons natively, and syncs two-way over a loopback-only local bridge (`127.0.0.1:49381` in [`LocalBridgeServer.swift`](Sources/ScreenPrivacy/Bridge/LocalBridgeServer.swift)).
+- **Zero-lag browser companion** — Manifest V3 extension redacts text/inputs directly in the DOM, masks `document.title` and favicons natively, and syncs two-way over an authenticated, zero-CORS loopback bridge (`127.0.0.1:49381` in [`LocalBridgeServer.swift`](Sources/ScreenPrivacy/Bridge/LocalBridgeServer.swift)).
 - **Custom regex rules** — Built-in live pattern tester synced across macOS and Chrome.
 
 ### Build from Source

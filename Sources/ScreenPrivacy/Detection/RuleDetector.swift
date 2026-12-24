@@ -7,8 +7,14 @@ struct RuleDetector: SensitiveDetector, @unchecked Sendable {
         .email, .phone, .url, .address, .creditCard, .iban, .currency, .ssn, .ipAddress, .secret
     ]
 
+    private static let maxScanCharacters = 32_768
+
+    private static let sharedDataDetector: NSDataDetector? = try? NSDataDetector(
+        types: NSTextCheckingResult.CheckingType([.link, .phoneNumber, .address]).rawValue
+    )
+
     private static let cardRegex = try? NSRegularExpression(
-        pattern: #"\b(?:\d[ -]*?){13,19}\b"#
+        pattern: #"\b(?:\d[ -]?){13,19}\b"#
     )
     private static let ibanRegex = try? NSRegularExpression(
         pattern: #"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b"#
@@ -44,14 +50,14 @@ struct RuleDetector: SensitiveDetector, @unchecked Sendable {
     )
 
     func matches(in text: String, enabled: Set<SensitiveCategory>) -> [SensitiveMatch] {
+        guard !text.isEmpty, text.count <= Self.maxScanCharacters else { return [] }
         var results: [SensitiveMatch] = []
         let full = NSRange(text.startIndex..., in: text)
 
-        // Only allocate NSDataDetector when at least one of its categories is enabled.
+        // Reuse the cached NSDataDetector instead of compiling ICU regex tables on every element.
         let needsDataDetector = enabled.contains(.phone) || enabled.contains(.address)
             || enabled.contains(.url) || enabled.contains(.email)
-        if needsDataDetector,
-           let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType([.link, .phoneNumber, .address]).rawValue) {
+        if needsDataDetector, let detector = Self.sharedDataDetector {
             detector.enumerateMatches(in: text, options: [], range: full) { result, _, _ in
                 guard let result else { return }
                 let category: SensitiveCategory?

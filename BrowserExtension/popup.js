@@ -1,5 +1,10 @@
 const syncDot = document.getElementById("syncDot");
 const syncLabel = document.getElementById("syncLabel");
+const unpairBtn = document.getElementById("unpairBtn");
+const pairSection = document.getElementById("pairSection");
+const pairForm = document.getElementById("pairForm");
+const tokenInput = document.getElementById("tokenInput");
+const pairHint = document.getElementById("pairHint");
 const activeToggle = document.getElementById("activeToggle");
 const profilesList = document.getElementById("profilesList");
 const termForm = document.getElementById("termForm");
@@ -28,8 +33,25 @@ function render(state) {
   syncDot.classList.toggle("synced", Boolean(state.connected));
   if (browserExcluded) {
     syncLabel.textContent = "Browser excluded by profile";
+  } else if (state.connected) {
+    syncLabel.textContent = "Synced with Mac App";
+  } else if (state.authError) {
+    syncLabel.textContent = "Pairing required";
   } else {
-    syncLabel.textContent = state.connected ? "Synced with Mac App" : "Standalone Mode";
+    syncLabel.textContent = "Standalone Mode";
+  }
+
+  unpairBtn.hidden = !state.paired;
+  pairSection.hidden = Boolean(state.connected);
+  if (state.authError) {
+    pairHint.textContent = "Token rejected — copy the latest token from ScreenPrivacy.app → Browser tab.";
+    pairHint.classList.add("error");
+  } else if (state.paired && !state.connected) {
+    pairHint.textContent = "Waiting for ScreenPrivacy.app, or paste a new token to re-pair.";
+    pairHint.classList.remove("error");
+  } else {
+    pairHint.textContent = "Optional: copy Pairing Token from ScreenPrivacy.app → Browser tab to sync.";
+    pairHint.classList.remove("error");
   }
   activeToggle.checked = Boolean(state.globalActive !== undefined ? state.globalActive : state.isActive);
 
@@ -91,6 +113,18 @@ function render(state) {
 
 activeToggle.addEventListener("change", () => {
   chrome.runtime.sendMessage({ type: "SP_TOGGLE" }, render);
+});
+
+pairForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const token = tokenInput.value.trim();
+  if (!token) return;
+  tokenInput.value = "";
+  chrome.runtime.sendMessage({ type: "SP_SET_PAIRING_TOKEN", token }, render);
+});
+
+unpairBtn.addEventListener("click", () => {
+  chrome.runtime.sendMessage({ type: "SP_CLEAR_PAIRING_TOKEN" }, render);
 });
 
 hideTabNamesToggle.addEventListener("change", () => {

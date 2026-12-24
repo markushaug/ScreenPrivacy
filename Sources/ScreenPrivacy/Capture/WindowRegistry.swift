@@ -91,14 +91,14 @@ enum WindowRegistry {
             guard err == .success, quartz.width >= 40, quartz.height >= 40 else { continue }
 
             let old = updated[i].quartzFrame
-            if abs(old.origin.x - quartz.origin.x) > 0.15 || abs(old.origin.y - quartz.origin.y) > 0.15 {
-                anyMoved = true
-            }
-            if abs(old.width - quartz.width) > 0.5 || abs(old.height - quartz.height) > 0.5 {
+            let winMoved = abs(old.origin.x - quartz.origin.x) > 0.15 || abs(old.origin.y - quartz.origin.y) > 0.15
+            let winResized = abs(old.width - quartz.width) > 0.5 || abs(old.height - quartz.height) > 0.5
+            if winMoved { anyMoved = true }
+            if winResized {
                 anyResized = true
                 anyMoved = true
             }
-            if anyMoved || anyResized {
+            if winMoved || winResized {
                 updated[i].quartzFrame = quartz
                 updated[i].frame = CoordinateSpace.quartzToCocoa(quartz, primaryHeight: primaryHeight)
             }

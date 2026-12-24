@@ -300,3 +300,12 @@ function makeMockEnv({ initialTitle = "Inbox (3) - Secret Client", initialLinks 
 }
 
 console.log("[PASS] BrowserExtension manifest & tab/favicon state-machine tests passed.");
+
+// 3. Static security guard: pairing token stays strictly in service-worker.js and ReDoS guard exists in content.js
+const swSource = fs.readFileSync(path.join(extDir, "service-worker.js"), "utf8");
+const contentSource = fs.readFileSync(path.join(extDir, "content.js"), "utf8");
+assert.ok(swSource.includes("X-ScreenPrivacy-Token"), "service-worker.js must authenticate bridge calls with X-ScreenPrivacy-Token");
+assert.ok(!contentSource.includes("spBridgeToken") && !contentSource.includes("X-ScreenPrivacy-Token"), "content.js must never access or handle the bridge pairing token");
+assert.ok(contentSource.includes("isSafeRegexPattern"), "content.js must validate synced custom regexes against nested-quantifier ReDoS");
+assert.ok(!contentSource.includes("\\d[ -]*?"), "creditCard regex must not contain nested backtracking quantifiers");
+console.log("[PASS] BrowserExtension security & ReDoS checks passed.");

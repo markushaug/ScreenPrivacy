@@ -359,8 +359,121 @@ enum Diagnostics {
         )
         expect(
             UpdateVersionHelper.isAllowedGitHubDownloadURL(URL(string: "https://github.com/markushaug/ScreenPrivacy/releases/download/v1.3.0/ScreenPrivacy-v1.3.0.dmg")!)
+                && UpdateVersionHelper.isAllowedGitHubDownloadURL(URL(string: "https://release-assets.githubusercontent.com/github-production-release-asset/foo.dmg")!)
+                && !UpdateVersionHelper.isAllowedGitHubDownloadURL(URL(string: "https://raw.githubusercontent.com/evil/repo/main/foo.dmg")!)
                 && !UpdateVersionHelper.isAllowedGitHubDownloadURL(URL(string: "http://evil.example.com/ScreenPrivacy.dmg")!),
-            "Updater download URL allowlist only accepts HTTPS GitHub release hosts"
+            "Updater download URL allowlist only accepts exact HTTPS GitHub release hosts"
+        )
+        let sampleCodesign = """
+        Executable=/Applications/ScreenPrivacy.app/Contents/MacOS/ScreenPrivacy
+        Identifier=com.markus.screenprivacy
+        Authority=Developer ID Application: Example Dev (UQRGU2BFFE)
+        TeamIdentifier=UQRGU2BFFE
+        """
+        expect(
+            UpdateVersionHelper.extractTeamIdentifier(fromCodesignOutput: sampleCodesign) == "UQRGU2BFFE"
+                && UpdateVersionHelper.extractTeamIdentifier(fromCodesignOutput: "TeamIdentifier=not set") == nil,
+            "TeamIdentifier parser extracts valid 10-char Apple Team ID and rejects ad-hoc 'not set'"
+        )
+
+        print("\n=== 7. Local Bridge Security & ReDoS Protection ===")
+        expect(
+            CustomRegexRule.validate(#"ORD-\d{4,}"#) == nil
+                && CustomRegexRule.validate(#"CUST-[A-Z]{2}\d{6}"#) == nil
+                && CustomRegexRule.validate(#"(a+)+$"#) != nil
+                && CustomRegexRule.validate(#"(\w*)*"#) != nil
+                && CustomRegexRule.validate(#"(a+){2,}"#) != nil
+                && CustomRegexRule.validate(String(repeating: "a", count: 300)) != nil,
+            "CustomRegexRule.validate rejects ReDoS nested quantifiers & >256-char patterns while accepting valid rules"
+        )
+        let adversarialDigits = String(repeating: "4 ", count: 2000) + "X"
+        let tCard0 = CFAbsoluteTimeGetCurrent()
+        _ = RuleDetector().matches(in: adversarialDigits, enabled: [.creditCard])
+        let cardElapsedMs = (CFAbsoluteTimeGetCurrent() - tCard0) * 1000
+        expect(cardElapsedMs < 50, "RuleDetector credit-card scan stays linear-time on adversarial digit input (\(Int(cardElapsedMs))ms)")
+
+        let testToken = LocalBridgeServer.generateRandomHexToken(byteCount: 32)
+        let validExtOrigin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
+        let validHeaders = [
+            "host": "127.0.0.1:49381",
+            "origin": validExtOrigin,
+            "content-type": "application/json",
+            "x-screenprivacy-token": testToken
+        ]
+        expect(
+            LocalBridgeServer.validateRequest(
+                ParsedBridgeHTTPRequest(method: "POST", path: "/api/heartbeat", headers: validHeaders, body: "{}"),
+                expectedToken: testToken
+            ) == .allowed(origin: validExtOrigin),
+            "Authenticated Chrome extension POST with valid Host, Origin, Content-Type & 256-bit token is allowed"
+        )
+        expect(
+            LocalBridgeServer.validateRequest(
+                ParsedBridgeHTTPRequest(method: "GET", path: "/api/state", headers: validHeaders, body: ""),
+                expectedToken: testToken
+            ) == .rejected(status: "405 Method Not Allowed", errorCode: "method_not_allowed"),
+            "GET requests to local bridge are rejected with 405"
+        )
+        expect(
+            LocalBridgeServer.validateRequest(
+                ParsedBridgeHTTPRequest(method: "OPTIONS", path: "/api/heartbeat", headers: validHeaders, body: ""),
+                expectedToken: testToken
+            ) == .rejected(status: "405 Method Not Allowed", errorCode: "method_not_allowed"),
+            "OPTIONS CORS preflight requests are rejected with 405"
+        )
+        var websiteHeaders = validHeaders
+        websiteHeaders["origin"] = "https://evil.example.com"
+        expect(
+            LocalBridgeServer.validateRequest(
+                ParsedBridgeHTTPRequest(method: "POST", path: "/api/heartbeat", headers: websiteHeaders, body: "{}"),
+                expectedToken: testToken
+            ) == .rejected(status: "403 Forbidden", errorCode: "invalid_origin"),
+            "Website Origin (https://evil.example.com) is rejected with 403"
+        )
+        var crossSiteHeaders = validHeaders
+        crossSiteHeaders["sec-fetch-site"] = "cross-site"
+        expect(
+            LocalBridgeServer.validateRequest(
+                ParsedBridgeHTTPRequest(method: "POST", path: "/api/heartbeat", headers: crossSiteHeaders, body: "{}"),
+                expectedToken: testToken
+            ) == .rejected(status: "403 Forbidden", errorCode: "invalid_fetch_site"),
+            "Sec-Fetch-Site: cross-site is rejected with 403"
+        )
+        var missingOriginHeaders = validHeaders
+        missingOriginHeaders.removeValue(forKey: "origin")
+        expect(
+            LocalBridgeServer.validateRequest(
+                ParsedBridgeHTTPRequest(method: "POST", path: "/api/heartbeat", headers: missingOriginHeaders, body: "{}"),
+                expectedToken: testToken
+            ) == .rejected(status: "403 Forbidden", errorCode: "invalid_origin"),
+            "Missing Origin header is rejected with 403"
+        )
+        var rebindHeaders = validHeaders
+        rebindHeaders["host"] = "evil.example.com:49381"
+        expect(
+            LocalBridgeServer.validateRequest(
+                ParsedBridgeHTTPRequest(method: "POST", path: "/api/heartbeat", headers: rebindHeaders, body: "{}"),
+                expectedToken: testToken
+            ) == .rejected(status: "403 Forbidden", errorCode: "invalid_host"),
+            "DNS-rebinding Host header is rejected with 403"
+        )
+        var formCSRFHeaders = validHeaders
+        formCSRFHeaders["content-type"] = "text/plain"
+        expect(
+            LocalBridgeServer.validateRequest(
+                ParsedBridgeHTTPRequest(method: "POST", path: "/api/toggle", headers: formCSRFHeaders, body: "{}"),
+                expectedToken: testToken
+            ) == .rejected(status: "415 Unsupported Media Type", errorCode: "invalid_content_type"),
+            "Non-JSON Content-Type (form CSRF) is rejected with 415"
+        )
+        var wrongTokenHeaders = validHeaders
+        wrongTokenHeaders["x-screenprivacy-token"] = String(repeating: "0", count: 64)
+        expect(
+            LocalBridgeServer.validateRequest(
+                ParsedBridgeHTTPRequest(method: "POST", path: "/api/heartbeat", headers: wrongTokenHeaders, body: "{}"),
+                expectedToken: testToken
+            ) == .rejected(status: "401 Unauthorized", errorCode: "unauthorized"),
+            "Invalid pairing token is rejected with 401"
         )
 
         print("\n=== Self-test finished with \(failures) failure(s) ===")

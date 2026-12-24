@@ -1,7 +1,10 @@
 const BRIDGE_BASE = "http://127.0.0.1:49381";
+const TOKEN_STORAGE_KEY = "spBridgeToken";
 
 const DEFAULT_STATE = {
   connected: false,
+  paired: false,
+  authError: false,
   revision: 0,
   isActive: true,
   globalActive: true,
@@ -33,6 +36,11 @@ let wasTabPrivacyEnabled = false;
 async function getStoredState() {
   const res = await chrome.storage.local.get("spState");
   return res.spState || DEFAULT_STATE;
+}
+
+async function getPairingToken() {
+  const res = await chrome.storage.local.get(TOKEN_STORAGE_KEY);
+  return typeof res[TOKEN_STORAGE_KEY] === "string" ? res[TOKEN_STORAGE_KEY].trim() : "";
 }
 
 // Injects content.js into every already-open tab immediately (no manual page refresh needed!).
@@ -107,13 +115,31 @@ async function saveAndBroadcast(nextState) {
 }
 
 async function syncWithMacApp(endpoint = "/api/heartbeat", payload = {}) {
+  const token = await getPairingToken();
+  if (!token) {
+    const prev = await getStoredState();
+    if (prev.connected || prev.paired || prev.authError) {
+      return await saveAndBroadcast({
+        ...prev,
+        connected: false,
+        paired: false,
+        authError: false,
+        browserAllowed: true
+      });
+    }
+    return prev;
+  }
+
   const activeTabProtected = await checkActiveTabProtected();
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 900);
     const resp = await fetch(`${BRIDGE_BASE}${endpoint}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-ScreenPrivacy-Token": token
+      },
       body: JSON.stringify({
         browser: navigator.userAgent,
         activeTabProtected,
@@ -122,10 +148,23 @@ async function syncWithMacApp(endpoint = "/api/heartbeat", payload = {}) {
       signal: controller.signal
     });
     clearTimeout(timeout);
+
+    if (resp.status === 401 || resp.status === 403) {
+      const prev = await getStoredState();
+      return await saveAndBroadcast({
+        ...prev,
+        connected: false,
+        paired: true,
+        authError: true,
+        browserAllowed: true
+      });
+    }
     if (!resp.ok) throw new Error("Bridge HTTP error");
     const data = await resp.json();
     const merged = {
       connected: true,
+      paired: true,
+      authError: false,
       revision: data.revision ?? 1,
       isActive: Boolean(data.isActive),
       globalActive: data.globalActive !== undefined ? Boolean(data.globalActive) : Boolean(data.isActive),
@@ -138,8 +177,14 @@ async function syncWithMacApp(endpoint = "/api/heartbeat", payload = {}) {
     return await saveAndBroadcast(merged);
   } catch (_) {
     const prev = await getStoredState();
-    if (prev.connected) {
-      return await saveAndBroadcast({ ...prev, connected: false, browserAllowed: true });
+    if (prev.connected || !prev.paired || prev.authError) {
+      return await saveAndBroadcast({
+        ...prev,
+        connected: false,
+        paired: true,
+        authError: false,
+        browserAllowed: true
+      });
     }
     return prev;
   }
@@ -322,6 +367,31 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
           })
         );
       }
+      return;
+    }
+
+    if (msg.type === "SP_SET_PAIRING_TOKEN") {
+      const token = (msg.token || "").trim();
+      if (!token) {
+        sendResponse(current);
+        return;
+      }
+      await chrome.storage.local.set({ [TOKEN_STORAGE_KEY]: token });
+      sendResponse(await syncWithMacApp("/api/heartbeat"));
+      return;
+    }
+
+    if (msg.type === "SP_CLEAR_PAIRING_TOKEN") {
+      await chrome.storage.local.remove(TOKEN_STORAGE_KEY);
+      sendResponse(
+        await saveAndBroadcast({
+          ...current,
+          connected: false,
+          paired: false,
+          authError: false,
+          browserAllowed: true
+        })
+      );
       return;
     }
 

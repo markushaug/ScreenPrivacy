@@ -2,6 +2,27 @@
 
 All notable changes to ScreenPrivacy are documented in this file.
 
+## [1.2.1] — Local Bridge Security Hardening & Modular Refactor
+
+### Security
+- **Hardened local browser bridge (`127.0.0.1:49381`)** against cross-site localhost reads, CSRF, DNS rebinding, and unauthorized local callers:
+  - Removed all `Access-Control-Allow-*` CORS headers and rejected `OPTIONS` and `GET` requests (`405 Method Not Allowed`).
+  - Added strict `Host: 127.0.0.1:49381` validation, strict `Origin` allowlisting (`chrome-extension://[a-p]{32}` / `moz-extension://...` only), and `Content-Type: application/json` enforcement.
+  - Added mandatory 256-bit cryptographic **Pairing Token** authentication (`X-ScreenPrivacy-Token`, constant-time verified, persisted `0600` in Application Support, stored strictly inside the extension service worker and never exposed to content scripts) with Copy & Regenerate controls in **Browser** settings and the Chrome extension popup.
+  - Replaced default catch-all route with `404 Not Found` and added full HTTP body buffering + 64 KB size cap.
+- **Hardened GitHub Releases auto-updater (`UpdateChecker.swift`)**:
+  - Pinned download & HTTP redirect hosts strictly to official HTTPS GitHub release domains.
+  - Made SHA-256 checksum verification fail-closed whenever a checksums asset is published.
+  - Added Apple Developer ID `TeamIdentifier` designated-requirement verification (`codesign --verify --deep --strict -R ...`) plus Apple Gatekeeper notarization assessment (`spctl --assess --type execute`) and `0700` staging directory permissions.
+- **ReDoS & hot-path hardening**:
+  - Added nested-quantifier ReDoS validation and 256-char pattern caps to `CustomRegexDetector.swift` and `BrowserExtension/content.js`, and fixed quadratic backtracking in the built-in credit-card regex.
+  - Added per-connection 3s timeout, 16-connection cap, `Sec-Fetch-Site` check, and term input bounds to `LocalBridgeServer.swift`.
+  - Cached `NSDataDetector` in `RuleDetector.swift` and fixed per-window move tracking in `WindowRegistry.swift`.
+- Updated `SECURITY.md` with the accurate localhost threat model and added a **Limitations** section to `README.md`.
+
+### Changed
+- Split `LiveTracker.swift` into four focused files (`LiveTracker.swift`, `LiveTracker+Composition.swift`, `LiveTracker+Vision.swift`, `LiveTracker+InputAndAX.swift`) and split `SettingsView.swift` into `SettingsModel.swift`, `SettingsView.swift`, and per-tab views under `Sources/ScreenPrivacy/Settings/Tabs/`.
+
 ## [1.2.0] — Initial Public Open-Source Release
 
 ### Added

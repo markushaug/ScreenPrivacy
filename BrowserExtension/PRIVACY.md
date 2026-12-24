@@ -6,7 +6,7 @@ ScreenPrivacy automatically blurs or redacts user-configured sensitive words, cu
 ## Data Usage & Privacy
 - **100% Local Processing**: All text matching and DOM redaction happen locally inside the user's browser.
 - **Zero External Network Calls**: The extension never transmits browsing history, page content, or user settings to any external server, analytics service, or third party.
-- **Optional Localhost Companion Sync**: If the open-source `ScreenPrivacy` macOS desktop app is running locally on the same machine, the extension syncs the user's redaction rules over loopback (`http://127.0.0.1:49381`).
+- **Optional Authenticated Localhost Companion Sync**: If the open-source `ScreenPrivacy` macOS desktop app is running locally on the same machine, the user can pair the extension using a 256-bit Pairing Token (`X-ScreenPrivacy-Token`, stored strictly in the extension service worker and never exposed to web pages) to sync redaction rules over loopback (`http://127.0.0.1:49381`).
 
 ## Permission Justifications (for CWS Dashboard)
 - `storage`: Stores the user's redaction preferences and per-site manual blur selectors locally in `chrome.storage.local`.

@@ -14,6 +14,7 @@
         <div class="status">
           <span id="syncDot" class="dot"></span>
           <span id="syncLabel">Checking Mac App…</span>
+          <button type="button" id="unpairBtn" class="link-btn" hidden>Unpair</button>
         </div>
       </div>
     </div>
@@ -24,6 +25,15 @@
   </header>
 
   <main class="main">
+    <section class="section pair-card" id="pairSection" hidden>
+      <div class="section-label">Pair with Mac App</div>
+      <form id="pairForm" class="input-row">
+        <input type="password" id="tokenInput" placeholder="Paste Pairing Token…" autocomplete="off" spellcheck="false">
+        <button type="submit" class="btn-small">Pair</button>
+      </form>
+      <div id="pairHint" class="pair-hint">Copy token in ScreenPrivacy.app → Browser tab.</div>
+    </section>
+
     <section class="section">
       <div class="section-label">Profiles</div>
       <div id="profilesList" class="chips"></div>

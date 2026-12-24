@@ -80,8 +80,64 @@
     ipAddress: /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g,
     url: /\bhttps?:\/\/[^\s<>()"]+/gi,
     secret: /\b(?:(?:AKIA|ASIA)[A-Z0-9]{16}|sk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|Bearer\s+[A-Za-z0-9\-._~+/]+=*)\b|(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)\s*[:=]\s*\S+/gi,
-    creditCard: /\b(?:\d[ -]*?){13,19}\b/g
+    creditCard: /\b(?:\d[ -]?){13,19}\b/g
   };
+
+  function isSafeRegexPattern(pattern) {
+    if (!pattern || pattern.length > 256) return false;
+    const groupHasQuantifier = [];
+    let escaped = false;
+    let inCharClass = false;
+    for (let i = 0; i < pattern.length; i++) {
+      const ch = pattern[i];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (inCharClass) {
+        if (ch === "]") inCharClass = false;
+        continue;
+      }
+      if (ch === "[") {
+        inCharClass = true;
+        continue;
+      }
+      if (ch === "(") {
+        groupHasQuantifier.push(false);
+        continue;
+      }
+      if (ch === ")") {
+        const innerHadQ = groupHasQuantifier.pop() || false;
+        const next = pattern[i + 1];
+        let followedByMulti = next === "+" || next === "*";
+        if (!followedByMulti && next === "{") {
+          const endBrace = pattern.indexOf("}", i + 2);
+          if (endBrace !== -1 && endBrace - i <= 18) {
+            const spec = pattern.slice(i + 2, endBrace);
+            const parts = spec.split(",");
+            if (parts.length === 2) {
+              followedByMulti = parts[1] === "" || Number(parts[1]) > 1;
+            } else if (parts.length === 1) {
+              followedByMulti = Number(parts[0]) > 1;
+            }
+          }
+        }
+        if (innerHadQ && followedByMulti) return false;
+        if ((innerHadQ || followedByMulti) && groupHasQuantifier.length > 0) {
+          groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+        }
+        continue;
+      }
+      if ((ch === "+" || ch === "*" || ch === "{") && groupHasQuantifier.length > 0) {
+        groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+      }
+    }
+    return true;
+  }
 
   // Self-contained stylesheet injected directly into <html> so it ALWAYS applies even on dynamic injection!
   function ensureStylesheet() {
@@ -252,7 +308,7 @@
     for (const rule of customList) {
       if (!rule || rule.isEnabled === false) continue;
       const pattern = (rule.pattern || "").trim();
-      if (!pattern) continue;
+      if (!isSafeRegexPattern(pattern)) continue;
       try {
         const flags = rule.isCaseInsensitive === false ? "g" : "gi";
         detectors.push({ rx: new RegExp(pattern, flags), validate: null });
@@ -299,11 +355,12 @@
   }
 
   function findMergedSpans(text) {
-    if (!text || text.length < 2 || detectors.length === 0) return [];
+    if (!text || text.length < 2 || text.length > 50000 || detectors.length === 0) return [];
     const raw = [];
     for (const det of detectors) {
       det.rx.lastIndex = 0;
       let m;
+      let matchCount = 0;
       while ((m = det.rx.exec(text)) !== null) {
         const val = m[0];
         if (!val) {
@@ -313,6 +370,7 @@
         if (dismissedTexts.has(val.toLowerCase())) continue;
         if (det.validate && !det.validate(val)) continue;
         raw.push([m.index, m.index + val.length]);
+        if (++matchCount >= 150) break;
       }
     }
     if (raw.length === 0) return [];

@@ -136,7 +136,24 @@ enum UpdateVersionHelper {
         }
         return host == "github.com"
             || host == "api.github.com"
-            || host.hasSuffix(".githubusercontent.com")
+            || host == "objects.githubusercontent.com"
+            || host == "release-assets.githubusercontent.com"
+            || host == "codeload.github.com"
+    }
+
+    /// Parses `TeamIdentifier=XXXXXXXXXX` from `codesign -dv` stderr output.
+    static func extractTeamIdentifier(fromCodesignOutput output: String) -> String? {
+        for rawLine in output.split(whereSeparator: \.isNewline) {
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.hasPrefix("TeamIdentifier=") {
+                let value = String(line.dropFirst("TeamIdentifier=".count))
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if value.count == 10 && value != "not set" && value.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) {
+                    return value
+                }
+            }
+        }
+        return nil
     }
 }
 
@@ -270,42 +287,52 @@ final class UpdateChecker: NSObject, ObservableObject {
             do {
                 let tempDir = FileManager.default.temporaryDirectory
                     .appendingPathComponent("ScreenPrivacyUpdate-\(UUID().uuidString)", isDirectory: true)
-                try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+                try FileManager.default.createDirectory(
+                    at: tempDir,
+                    withIntermediateDirectories: true,
+                    attributes: [.posixPermissions: 0o700]
+                )
 
                 let fileName = update.dmgFileName ?? "ScreenPrivacy-v\(update.version).dmg"
                 let dmgDest = tempDir.appendingPathComponent(fileName)
 
-                // 1. Download DMG with live progress
+                // 1. Download DMG with live progress (all redirects restricted to HTTPS GitHub hosts)
                 try await self.downloadFile(from: dmgURL, to: dmgDest) { [weak self] fraction in
                     Task { @MainActor [weak self] in
                         self?.state = .downloading(progress: fraction)
                     }
                 }
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dmgDest.path)
 
-                // 2. Verify SHA-256 against published checksums.txt if present
+                // 2. Verify SHA-256 against published checksums.txt (fail closed when checksums asset exists)
                 self.state = .verifying
-                if let checksumsURL = update.checksumsURL,
-                   UpdateVersionHelper.isAllowedGitHubDownloadURL(checksumsURL) {
-                    var csReq = URLRequest(url: checksumsURL)
-                    csReq.timeoutInterval = 12
-                    if let (csData, csResp) = try? await URLSession.shared.data(for: csReq),
-                       let http = csResp as? HTTPURLResponse,
-                       (200...299).contains(http.statusCode),
-                       let csText = String(data: csData, encoding: .utf8),
-                       let expected = UpdateVersionHelper.expectedSHA256(forFileName: fileName, in: csText) {
-                        let actual = try await Task.detached(priority: .userInitiated) {
-                            try Self.sha256Hex(ofFileAt: dmgDest)
-                        }.value
-                        guard actual == expected else {
-                            try? FileManager.default.removeItem(at: tempDir)
-                            throw UpdateError.verification("SHA-256 checksum mismatch — aborted for safety.")
-                        }
+                if let checksumsURL = update.checksumsURL {
+                    guard UpdateVersionHelper.isAllowedGitHubDownloadURL(checksumsURL) else {
+                        try? FileManager.default.removeItem(at: tempDir)
+                        throw UpdateError.verification("Refused untrusted checksums URL.")
+                    }
+                    let csData = try await self.fetchPinnedGitHubData(from: checksumsURL)
+                    guard let csText = String(data: csData, encoding: .utf8),
+                          let expected = UpdateVersionHelper.expectedSHA256(forFileName: fileName, in: csText) else {
+                        try? FileManager.default.removeItem(at: tempDir)
+                        throw UpdateError.verification("Could not find SHA-256 checksum for \(fileName) — aborted for safety.")
+                    }
+                    let actual = try await Task.detached(priority: .userInitiated) {
+                        try Self.sha256Hex(ofFileAt: dmgDest)
+                    }.value
+                    guard actual == expected else {
+                        try? FileManager.default.removeItem(at: tempDir)
+                        throw UpdateError.verification("SHA-256 checksum mismatch — aborted for safety.")
                     }
                 }
 
-                // 3. Mount DMG read-only & verify embedded app's bundle ID and Apple signature
+                // 3. Mount DMG read-only & verify bundle ID, Developer ID signing team, and Apple notarization
                 let mountPoint = tempDir.appendingPathComponent("mount", isDirectory: true)
-                try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+                try FileManager.default.createDirectory(
+                    at: mountPoint,
+                    withIntermediateDirectories: true,
+                    attributes: [.posixPermissions: 0o700]
+                )
 
                 let mountOK = await Task.detached(priority: .userInitiated) {
                     Self.runProcess("/usr/bin/hdiutil", [
@@ -334,13 +361,25 @@ final class UpdateChecker: NSObject, ObservableObject {
                     throw UpdateError.verification("Unexpected bundle identifier in downloaded app.")
                 }
 
-                let sigValid = await Task.detached(priority: .userInitiated) {
-                    Self.runProcess("/usr/bin/codesign", ["--verify", "--deep", "--strict", mountedApp.path]) == 0
+                let expectedTeamID = Self.currentBundleTeamIdentifier() ?? "UQRGU2BFFE"
+                let verificationError: String? = await Task.detached(priority: .userInitiated) {
+                    let requirement = "anchor apple generic and identifier \"com.markus.screenprivacy\" and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.13] and certificate leaf[subject.OU] = \"\(expectedTeamID)\""
+                    guard Self.runProcess("/usr/bin/codesign", [
+                        "--verify", "--deep", "--strict", "-R", requirement, mountedApp.path
+                    ]) == 0 else {
+                        return "Code signature / Apple Developer Team verification failed — aborted for safety."
+                    }
+                    guard Self.runProcess("/usr/sbin/spctl", [
+                        "--assess", "--type", "execute", mountedApp.path
+                    ]) == 0 else {
+                        return "Apple Gatekeeper / notarization verification failed — aborted for safety."
+                    }
+                    return nil
                 }.value
-                guard sigValid else {
+                if let verificationError {
                     _ = Self.runProcess("/usr/bin/hdiutil", ["detach", mountPoint.path, "-quiet", "-force"])
                     try? FileManager.default.removeItem(at: tempDir)
-                    throw UpdateError.verification("Code signature verification failed — aborted for safety.")
+                    throw UpdateError.verification(verificationError)
                 }
 
                 // 4. Determine target installation path (must be a real .app bundle we can write to)
@@ -428,6 +467,37 @@ final class UpdateChecker: NSObject, ObservableObject {
         defaults.set(now.timeIntervalSince1970, forKey: lastCheckKey)
     }
 
+    private func fetchPinnedGitHubData(from url: URL) async throws -> Data {
+        final class RedirectGuardDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+            func urlSession(
+                _ session: URLSession,
+                task: URLSessionTask,
+                willPerformHTTPRedirection response: HTTPURLResponse,
+                newRequest request: URLRequest,
+                completionHandler: @escaping (URLRequest?) -> Void
+            ) {
+                if let target = request.url, UpdateVersionHelper.isAllowedGitHubDownloadURL(target) {
+                    completionHandler(request)
+                } else {
+                    completionHandler(nil)
+                }
+            }
+        }
+
+        let delegate = RedirectGuardDelegate()
+        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 15
+        req.setValue("ScreenPrivacy/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await session.data(for: req)
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            throw UpdateError.network("Failed to fetch release checksums from GitHub.")
+        }
+        return data
+    }
+
     private func downloadFile(
         from url: URL,
         to destination: URL,
@@ -441,6 +511,20 @@ final class UpdateChecker: NSObject, ObservableObject {
             init(destination: URL, onProgress: @escaping @Sendable (Double) -> Void) {
                 self.destination = destination
                 self.onProgress = onProgress
+            }
+
+            func urlSession(
+                _ session: URLSession,
+                task: URLSessionTask,
+                willPerformHTTPRedirection response: HTTPURLResponse,
+                newRequest request: URLRequest,
+                completionHandler: @escaping (URLRequest?) -> Void
+            ) {
+                if let target = request.url, UpdateVersionHelper.isAllowedGitHubDownloadURL(target) {
+                    completionHandler(request)
+                } else {
+                    completionHandler(nil)
+                }
             }
 
             func urlSession(
@@ -505,6 +589,24 @@ final class UpdateChecker: NSObject, ObservableObject {
             hasher.update(data: chunk)
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    nonisolated private static func currentBundleTeamIdentifier() -> String? {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        proc.arguments = ["-dv", Bundle.main.bundleURL.path]
+        let pipe = Pipe()
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = pipe
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            let errData = pipe.fileHandleForReading.readDataToEndOfFile()
+            guard let text = String(data: errData, encoding: .utf8) else { return nil }
+            return UpdateVersionHelper.extractTeamIdentifier(fromCodesignOutput: text)
+        } catch {
+            return nil
+        }
     }
 
     @discardableResult
