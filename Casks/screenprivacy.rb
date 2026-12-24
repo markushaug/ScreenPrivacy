@@ -1,6 +1,6 @@
 cask "screenprivacy" do
-  version "1.2.0"
-  sha256 "8cc65dbca51745d0a8c38578ee3e375028edafef00819519dfa2ea43cb6ed267"
+  version "1.2.1"
+  sha256 "4f382c81f83a9bd6bcda0441bb3836a0d9b15026353d0af8a094280082744831"
 
   url "https://github.com/markushaug/ScreenPrivacy/releases/download/v#{version}/ScreenPrivacy-v#{version}.dmg"
   name "ScreenPrivacy"
